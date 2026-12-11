@@ -75,7 +75,7 @@ fun TunExcludedAppsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val initialExcluded = remember { 
         GlobalSettings.getTunExcludedApps(context)
-            .filter { !it.startsWith("io.github.bropines.birdsocks") }
+            .filter { !it.startsWith("io.github.suno2.birdsocks") }
             .toSet() 
     }
     val excluded = remember { mutableStateOf(initialExcluded) }
@@ -323,7 +323,7 @@ private fun loadInstalledApps(context: Context): List<AppItem> {
         .filter { info ->
             val isSystem = (info.flags and ApplicationInfo.FLAG_SYSTEM) != 0
             val hasLaunchIntent = pm.getLaunchIntentForPackage(info.packageName) != null
-            val isBirdSocks = info.packageName.startsWith("io.github.bropines.birdsocks")
+            val isBirdSocks = info.packageName.startsWith("io.github.suno2.birdsocks")
             (!isSystem || hasLaunchIntent) && !isBirdSocks
         }
         .map { info ->

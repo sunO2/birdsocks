@@ -79,9 +79,11 @@ object Backup {
         val root = netbirdDir(context)
         val found = sortedMapOf<String, File>()
         root.listFiles()?.forEach { if (it.isFile && BackupFormat.isNetbirdFile(it.name)) found[it.name] = it }
-        File(root, BackupFormat.PROFILE_DIR).listFiles()?.forEach {
-            val path = "${BackupFormat.PROFILE_DIR}/${it.name}"
-            if (it.isFile && BackupFormat.isNetbirdFile(path)) found[path] = it
+        for (dir in BackupFormat.PROFILE_DIRS) {
+            File(root, dir).listFiles()?.forEach {
+                val path = "$dir/${it.name}"
+                if (it.isFile && BackupFormat.isNetbirdFile(path)) found[path] = it
+            }
         }
         return found
     }
@@ -288,6 +290,7 @@ object Backup {
         val after = GlobalSettings.snapshot(context)
         // The launcher icon is PackageManager's state, not only a preference.
         if (before[AppIcons.PREF] != after[AppIcons.PREF]) AppIcons.reconcile(context)
+        if (before["hide_from_recents"] != after["hide_from_recents"]) TaskRecents.apply(context)
         return Restored(
             appearanceChanged = BackupFormat.APPEARANCE_KEYS.any { before[it] != after[it] },
             localeChanged = before["app_locale"] != after["app_locale"],

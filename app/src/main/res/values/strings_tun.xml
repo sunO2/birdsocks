@@ -28,6 +28,10 @@
     <string name="nb_tun_engine_native_desc">The tunnel takes this device\'s NetBird address: apps reach peers as the phone itself, ping works, and peers reach apps on the phone with their own address (KDE Connect, file sharing). New connections from peers need Access to the phone.</string>
     <string name="nb_tun_engine_socks_desc">The tunnel on an address of its own, fed into the SOCKS5 proxy. Peers reach apps on the phone only through Access to the phone, and the apps see them as 127.0.0.1.</string>
     <string name="nb_tun_help_native">Apps\' packets to NetBird go into the mesh as they are; the rest leaves directly from BirdSocks.\n• DNS: one resolver inside BirdSocks — NetBird\'s names first, then the DNS upstream or the network\'s resolvers.\n• Private DNS set to a hostname bypasses it: NetBird names stop resolving.\n• The tunnel comes up once NetBird has given this device its address, and goes down whenever NetBird\'s daemon does.</string>
+    <string name="nb_tun_engine_root">Root</string>
+    <string name="nb_tun_engine_root_desc">With root, a real network interface on this device\'s NetBird address instead of Android\'s VPN: the VPN slot stays free for another VPN or an ad blocker, and peers reach apps on the phone with their own address. New connections from peers need Access to the phone.</string>
+    <string name="nb_tun_help_root">A helper runs through su and steers traffic into the interface with its own routing rules; it takes them away when BirdSocks stops or its daemon dies.\n• DNS: queries on port 53 go to the resolver inside BirdSocks — NetBird\'s names first. Private DNS set to a hostname bypasses it.\n• Android does not know this interface: no VPN icon, and other apps see no VPN.</string>
+    <string name="nb_tun_root_denied">Root access was not granted. Magisk asks on screen; in KernelSU or APatch, allow BirdSocks in the superuser list, then pick Root again.</string>
     <string name="nb_tun_route_all_title">Route all traffic</string>
     <string name="nb_tun_route_all_desc">Every app\'s traffic into the tunnel, not only NetBird\'s ranges. A selected exit node or domain route does this by itself.</string>
     <string name="nb_tun_ipv6_title">Route all IPv6</string>
@@ -52,4 +56,19 @@
     <string name="nb_tun_revoked_text">Another VPN took the slot. BirdSocks goes on as a proxy.</string>
     <string name="nb_tun_notif_text">%1$s · VPN</string>
     <string name="nb_tun_tile_active">Active · VPN</string>
+    <string name="nb_tun_notif_text_root">%1$s · Root</string>
+    <string name="nb_tun_tile_active_root">Active · Root</string>
+    <string name="nb_tun_root_shared">Another VPN holds the device: the apps it bypasses follow NetBird\'s exit node and networks; its own apps keep their tunnel and their DNS.</string>
+    <string name="nb_tun_root_yield">Another VPN takes every app: only NetBird\'s addresses are routed here. Exit node, networks and device-wide DNS wait until it stops — or use the SOCKS5 proxy.</string>
+    <string name="nb_tun_root_override">Another VPN is running and its apps were taken by this device\'s choice.</string>
+    <string name="nb_tun_root_dns_hold">DNS redirect waits for Android to validate the network.</string>
+    <string name="nb_tun_root_dns_unhealthy">NetBird\'s resolver is not answering: the phone resolves on its own until it does.</string>
+    <string name="nb_tun_root_lan_title">Keep the local network</string>
+    <string name="nb_tun_root_lan_desc">The networks this phone is on stay local while the tunnel takes all traffic, even when a peer routes them.</string>
+    <string name="nb_tun_root_take_title">Take the device anyway</string>
+    <string name="nb_tun_root_take_desc">Off: beside another VPN, BirdSocks routes only NetBird\'s addresses and the apps that VPN bypasses. On: the exit node and DNS for every app.</string>
+    <string name="nb_tun_root_take_confirm_title">Take every app?</string>
+    <string name="nb_tun_root_take_confirm_body">While BirdSocks runs, the other VPN\'s apps lose their tunnel and its DNS — their traffic goes to NetBird instead. Stays on this phone only, not in backups.</string>
+    <string name="nb_tun_root_take_confirm">Take</string>
+    <string name="nb_tun_engine_title">Engine</string>
 </resources>

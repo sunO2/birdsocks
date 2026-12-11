@@ -10,6 +10,13 @@
 
 **Several accounts:** tap the title on the main screen, then **Add account**. A new account takes its server and setup key at once, and its name is taken from the server's domain. Each account keeps its own keys and settings. Switching reconnects, and the account you leave stays signed in.
 
+## Hide from recents
+
+Settings → Background & permissions → **Hide from recents** hides BirdSocks' tasks from Android's recent apps list. It is off by default and applies immediately, including after a settings restore. Reopen BirdSocks from its launcher icon or notification; the daemon, SOCKS5 proxy and VPN keep running.
+
+- The card leaves the list once you leave BirdSocks; while it is open, Android may still show it.
+- On HyperOS/MIUI a hidden task cannot be locked in recents. Set the battery setting to **No restrictions**, or the system freezes BirdSocks in the background.
+
 ## The SOCKS5 proxy
 
 - The address is `127.0.0.1:48125` by default (Settings → Local proxies). Any `127.x.x.x` address works, and the dice picks a random one, which a port scanner will not guess.
@@ -65,6 +72,7 @@ For apps that can use neither a proxy nor a proxy client. Turn it on in Settings
 - **What goes in:** by default only NetBird's ranges. Everything goes in with **Route all traffic**, or by itself when an exit node or a domain route is selected.
 - **DNS:** the VPN announces one DNS server, `198.18.0.2`. BirdSocks answers it itself, NetBird names first.
 - **Excluded apps** stay outside the tunnel. A few Russian apps that refuse to work behind a VPN (banks, VK, MAX) are excluded by default.
+- **Root mode** (Settings → Tunnel mode → Root). With root (Magisk, KernelSU, APatch), BirdSocks makes a real network interface on the NetBird address instead of taking Android's VPN slot, so BirdSocks runs beside AdGuard, Rethink or any other VPN. A helper started through `su` adds its own routing rules (table 25203, priority 90) and sends DNS on port 53 to BirdSocks' resolver; it removes all of it when BirdSocks stops or its daemon dies. Root is asked for when you pick it: Magisk asks on screen, KernelSU and APatch need BirdSocks allowed in their superuser list. IPv6 DNS is refused where the kernel has no IPv6 NAT, so resolvers fall back to IPv4.
 
 ## Exit node and networks
 

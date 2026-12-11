@@ -19,13 +19,15 @@
     <th>NetBird core</th>
     <th>Android</th>
     <th>License</th>
+    <th>Translated</th>
   </tr>
   <tr>
     <td align="center"><a href="https://github.com/bropines/birdsocks/releases/latest"><img src="https://img.shields.io/github/v/release/bropines/birdsocks?style=for-the-badge&logo=github&logoColor=white&label=&color=2ea44f" alt="Release" /></a></td>
     <td align="center"><a href="https://github.com/bropines/birdsocks/releases"><img src="https://img.shields.io/github/downloads/bropines/birdsocks/total?style=for-the-badge&logo=android&logoColor=white&label=&color=3ddc84" alt="Downloads" /></a></td>
-    <td align="center"><a href="https://github.com/netbirdio/netbird/releases/tag/v0.80.0"><img src="https://img.shields.io/badge/v0.80.0-F68330?style=for-the-badge" alt="NetBird core" /></a></td>
+    <td align="center"><a href="https://github.com/netbirdio/netbird/releases/tag/v0.83.1"><img src="https://img.shields.io/badge/v0.83.1-F68330?style=for-the-badge" alt="NetBird core" /></a></td>
     <td align="center"><img src="https://img.shields.io/badge/7.0%2B-3ddc84?style=for-the-badge&logo=android&logoColor=white" alt="Android 7.0+" /></td>
     <td align="center"><a href="LICENSE"><img src="https://img.shields.io/badge/BSD_3--Clause-orange?style=for-the-badge" alt="License" /></a></td>
+    <td align="center"><a href="https://hosted.weblate.org/engage/birdsocks/"><img src="https://img.shields.io/weblate/progress/birdsocks?server=https%3A%2F%2Fhosted.weblate.org&style=for-the-badge&logo=weblate&logoColor=white&label=" alt="Translated" /></a></td>
   </tr>
 </table>
 
@@ -49,7 +51,7 @@
 BirdSocks runs the real [NetBird](https://netbird.io) client on your phone as a userspace node and hands its network to apps the way you choose:
 - a **local SOCKS5 proxy** that needs no VPN permission and lives next to any other VPN, ad-blocker or proxy client;
 - a **DNS proxy** that answers NetBird names;
-- a **VPN mode** for apps that cannot use a proxy.
+- a **VPN mode** for apps that cannot use a proxy, and a **Root mode** that needs no VPN slot.
 
 Everything NetBird offers is there: peers and networks, exit nodes, NetBird DNS, several accounts, self-hosted servers. On networks that block the NetBird server, a built-in **ByeDPI** or your own proxy carries the connection to it.
 
@@ -75,7 +77,8 @@ It says what is actually going on:
 |---|---|
 | **SOCKS5 proxy** | `127.0.0.1:48125` by default, or any 127.x address. It carries TCP and UDP and can ask for a username and password, which you need before you open it to the LAN. Peers and the networks they route go through NetBird; everything else goes out directly or through the exit node. |
 | **DNS proxy** | `127.0.0.1:48153`. It answers NetBird names first and asks the network's resolvers, or your own fallbacks, for the rest, all at once. A NetBird name never goes to a public resolver. |
-| **VPN mode (TUN)** | For apps with no proxy setting, through hev-socks5-tunnel into the same proxy. Only NetBird's ranges go in by default; all traffic goes in with an exit node, a domain route or one switch. Apps can be excluded. |
+| **VPN mode (TUN)** | For apps with no proxy setting. The native engine puts the tunnel on the phone's NetBird address: ping works, and peers reach apps on the phone with their own address (KDE Connect). The engine through the proxy feeds the same tunnel into the SOCKS5 proxy. Only NetBird's ranges go in by default; all traffic goes in with an exit node, a domain route or one switch. Apps can be excluded. |
+| **Root mode** | With root (Magisk, KernelSU, APatch): a real network interface on the NetBird address and policy routing instead of Android's VPN slot, so BirdSocks runs beside AdGuard, Rethink or any other VPN; with one present it routes only NetBird's addresses. NetBird's names go into `/etc/hosts`, so they resolve whatever DNS server Android picks. Its helper removes every rule when BirdSocks or its daemon stops. See [Root mode](docs/ROOT.md). |
 | **Exit nodes and networks** | Choose networks and an exit node. The exit node is checked through the proxy, and one that forwards nothing is flagged with a way out. |
 | **Server connection** | Reach management, signal and the relay through a SOCKS5 or HTTP proxy, or through the built-in **ByeDPI**, where the server is blocked or its TLS handshake is filtered. |
 | **Access to the phone** | Peers reach the phone's own services (adb, Termux's `sshd`, a web server) on its NetBird address, as your ACLs allow. BirdSocks' own proxies stay closed to peers. |
@@ -90,6 +93,7 @@ It says what is actually going on:
 | **Peers** | This device first, then every peer: its path (P2P or relay), latency, traffic and the networks it routes. Peers that are idle under lazy connections are shown as idle. |
 | **DNS screen** | The proxy test, lookups, nameservers, and **every DNS record the server gave this device**, with a filter. |
 | **Session** | Expiry is shown ahead of time, and the session is extended in the browser without reconnecting. |
+| **Admin panel** | Your NetBird account through its API, with an access token sealed on the phone: peers, groups, setup keys, policies (a visual editor and JSON), posture checks, networks, routes, DNS, users and tokens, the audit log, account settings. Read-only by default; every change shows what it does and asks for the screen lock. |
 
 ### Diagnostics
 
@@ -108,7 +112,7 @@ It says what is actually going on:
 | **Links** | `birdsocks://` opens any screen. Action links ask before they act, and invite links open a filled-in new account. |
 | **Backups** | A settings file, or a full backup with NetBird's accounts and keys under a password. |
 | **40 app icons** | Pick one in Settings → Appearance & language, in BirdSocks' colours or NetBird's. |
-| **The rest** | A Quick Settings tile, start on boot, launcher shortcuts, Material 3 with dynamic colour, two panes on tablets, English and Russian. |
+| **The rest** | A Quick Settings tile, start on boot, launcher shortcuts, Material 3 with dynamic colour, two panes on tablets, English and Russian; other languages on [Hosted Weblate](https://hosted.weblate.org/engage/birdsocks/) (being set up). |
 
 ---
 
@@ -181,6 +185,7 @@ BirdSocks keeps 8 patches in [`appctr/patches/`](appctr/patches/), each one docu
 | `06-connect-faster` | No kernel-WireGuard probe in netstack mode (it closed Signal's socket on Android), and faster redials of stuck connections |
 | `07-inbound-forwarding` | Peers reach the phone's own services; the app's proxies stay closed to them |
 | `08-control-proxy` | Management, signal, the relay and the daemon's HTTP requests through a SOCKS5 or HTTP proxy, or ByeDPI |
+| `09-native-vpn` | VPN mode and Root mode on the NetBird address: a VPN or root interface attached beside the netstack, peers reaching the phone's apps with their own address |
 
 ---
 
@@ -237,7 +242,7 @@ Releases are built by GitHub Actions from a `v*` tag: all four ABIs, signed, wit
 | [Building](docs/BUILDING.md) | The NetBird daemon, the bridge and the APK |
 | [Releasing](docs/RELEASING.md) | From a tag to signed APKs; the signing secrets |
 | [Licenses](docs/LICENSES.md) | BirdSocks' licence and every component it ships |
-| [Translating](docs/TRANSLATING.md) | Adding a language |
+| [Translating](docs/TRANSLATING.md) | Adding a language; the Hosted Weblate project |
 | [Roadmap](docs/ROADMAP.md) | What comes next |
 | [Contributing](CONTRIBUTING.md) | How to send a change |
 | [`agents.md`](agents.md) | Architecture and rules for contributors, human or AI |

@@ -17,6 +17,8 @@ import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.SettingsEthernet
+import androidx.compose.material.icons.filled.Lan
+import androidx.compose.material.icons.filled.PriorityHigh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -27,6 +29,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -34,10 +37,14 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import io.github.bropines.birdsocks.R
 import io.github.bropines.birdsocks.core.GlobalSettings
 import io.github.bropines.birdsocks.core.NetAddr
 import io.github.bropines.birdsocks.core.NetbirdState
+import io.github.bropines.birdsocks.core.RootTun
 import io.github.bropines.birdsocks.core.SlidingSegmentedChips
 import io.github.bropines.birdsocks.core.TunRoutes
 import io.github.bropines.birdsocks.core.TunVpnService
@@ -52,7 +59,7 @@ object TunnelSection {
 }
 
 /**
- * Proxy or VPN, and the VPN's own settings. Turning the VPN on or off needs
+ * Proxy, VPN or Root, and the VPN's own settings. Turning the VPN on or off needs
  * no daemon restart: the daemon always answers the VPN's resolver, and the
  * tunnel follows the running daemon (TunVpnService). Its settings apply at
  * once — a changed route set or exclusion list rebuilds the VPN.
@@ -65,11 +72,17 @@ fun ColumnScope.TunnelSettings() {
     val demo = LocalDemo.current
     var tunOn by remember { mutableStateOf(GlobalSettings.isTunModeEnabled(context)) }
     var askSlot by remember { mutableStateOf(false) }
+    var askTake by remember { mutableStateOf(false) }
+    val rootState by RootTun.state.collectAsState()
     val running by TunVpnService.running.collectAsStateOr { it.vpn }
     val routes by TunVpnService.routes.collectAsStateOr { it.vpnRoutes }
     val daemon by NetbirdState.daemon.collectAsStateOr { it.daemon }
     // Re-read what other screens change (the excluded apps) on the way back.
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
+
+    var engine by remember { mutableStateOf(GlobalSettings.getTunEngine(context)) }
+    val rootMode = tunOn && engine == GlobalSettings.TUN_ENGINE_ROOT
+    val scope = rememberCoroutineScope()
 
     fun enable() {
         GlobalSettings.setTunModeEnabled(context, true)
@@ -82,25 +95,60 @@ fun ColumnScope.TunnelSettings() {
         tunOn = false
         TunVpnService.stop(waitMs = 0)
     }
+    /** VPN through Android's slot, once the slot warning and the consent are through; from Root, the native engine. */
+    fun enableVpn() {
+        if (engine == GlobalSettings.TUN_ENGINE_ROOT) {
+            GlobalSettings.setTunEngine(context, GlobalSettings.TUN_ENGINE_NATIVE)
+            engine = GlobalSettings.TUN_ENGINE_NATIVE
+        }
+        enable()
+    }
+    /** Root asks su here, so the root manager's prompt comes when the user picks it; a refusal changes nothing. */
+    fun enableRoot() = scope.launch {
+        if (withContext(Dispatchers.IO) { RootTun.isRootAvailable() }) {
+            GlobalSettings.setTunEngine(context, GlobalSettings.TUN_ENGINE_ROOT)
+            engine = GlobalSettings.TUN_ENGINE_ROOT
+            enable()
+        } else {
+            Toast.makeText(context, context.getString(R.string.nb_tun_root_denied), Toast.LENGTH_LONG).show()
+        }
+    }
     val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        if (result.resultCode == Activity.RESULT_OK) enable()
+        if (result.resultCode == Activity.RESULT_OK) enableVpn()
         else Toast.makeText(context, context.getString(R.string.nb_tun_denied), Toast.LENGTH_SHORT).show()
     }
 
     SettingsCard(stringResource(R.string.nb_tun_mode_title)) {
         SlidingSegmentedChips(
-            options = listOf(stringResource(R.string.nb_tun_mode_proxy), stringResource(R.string.nb_tun_mode_vpn)),
-            selectedIndex = if (tunOn) 1 else 0,
+            options = listOf(
+                stringResource(R.string.nb_tun_mode_proxy),
+                stringResource(R.string.nb_tun_mode_vpn),
+                stringResource(R.string.nb_tun_engine_root)
+            ),
+            selectedIndex = when {
+                !tunOn -> 0
+                rootMode -> 2
+                else -> 1
+            },
             onOptionSelected = { i ->
-                when {
-                    i == 1 && !tunOn -> askSlot = true
-                    i == 0 && tunOn -> disable()
+                when (i) {
+                    0 -> if (tunOn) disable()
+                    1 -> if (!tunOn || rootMode) askSlot = true
+                    2 -> if (!rootMode) enableRoot()
                 }
             },
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth().settingAnchor(stringResource(R.string.nb_tun_mode_title))
         )
         Spacer(Modifier.height(8.dp))
-        HelpText(stringResource(if (tunOn) R.string.nb_tun_mode_vpn_desc else R.string.nb_tun_mode_proxy_desc))
+        HelpText(
+            stringResource(
+                when {
+                    !tunOn -> R.string.nb_tun_mode_proxy_desc
+                    rootMode -> R.string.nb_tun_engine_root_desc
+                    else -> R.string.nb_tun_mode_vpn_desc
+                }
+            )
+        )
         if (demo == null && !inPreview && tunOn && !TunVpnService.isAvailable(context)) {
             Text(
                 stringResource(R.string.nb_tun_unavailable),
@@ -111,8 +159,10 @@ fun ColumnScope.TunnelSettings() {
         }
     }
 
-    if (tunOn) SettingsCard(stringResource(R.string.nb_tun_card)) {
-        val needsConsent = remember(running, daemon, lifecycle) { !inPreview && VpnService.prepare(context) != null }
+    if (tunOn) SettingsCard(stringResource(if (rootMode) R.string.nb_tun_engine_root else R.string.nb_tun_card)) {
+        val needsConsent = remember(running, daemon, lifecycle) {
+            !inPreview && !rootMode && VpnService.prepare(context) != null
+        }
         val state = when {
             running -> {
                 val how = routes?.defaultReason?.let { reason ->
@@ -137,28 +187,77 @@ fun ColumnScope.TunnelSettings() {
             style = MaterialTheme.typography.bodyMedium,
             color = if (running) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
         )
-        var native by remember { mutableStateOf(GlobalSettings.isTunNative(context)) }
-        Spacer(Modifier.height(8.dp))
-        SlidingSegmentedChips(
-            options = listOf(stringResource(R.string.nb_tun_engine_native), stringResource(R.string.nb_tun_engine_socks)),
-            selectedIndex = if (native) 0 else 1,
-            onOptionSelected = { i ->
-                val toNative = i == 0
-                if (toNative != native) {
-                    GlobalSettings.setTunEngine(context, if (toNative) GlobalSettings.TUN_ENGINE_NATIVE else GlobalSettings.TUN_ENGINE_SOCKS)
-                    native = toNative
-                    TunVpnService.start(context)
-                }
-            },
-            modifier = Modifier.fillMaxWidth()
-        )
+        // Root says what it claims: beside another VPN it routes less, and says so.
+        val claim = rootState?.takeIf { rootMode && running }
+        if (claim != null) {
+            val text = when (claim.mode) {
+                RootTun.Mode.Own -> null
+                RootTun.Mode.Shared -> stringResource(R.string.nb_tun_root_shared)
+                RootTun.Mode.Yield -> stringResource(R.string.nb_tun_root_yield)
+                RootTun.Mode.Override -> stringResource(R.string.nb_tun_root_override)
+            }
+            val dns = when (claim.dns) {
+                "hold" -> stringResource(R.string.nb_tun_root_dns_hold)
+                "unhealthy" -> stringResource(R.string.nb_tun_root_dns_unhealthy)
+                else -> null
+            }
+            listOfNotNull(text, dns).forEach {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp))
+            }
+        }
+        if (!rootMode) {
+            Spacer(Modifier.height(8.dp))
+            SlidingSegmentedChips(
+                options = listOf(stringResource(R.string.nb_tun_engine_native), stringResource(R.string.nb_tun_engine_socks)),
+                selectedIndex = if (engine == GlobalSettings.TUN_ENGINE_SOCKS) 1 else 0,
+                onOptionSelected = { i ->
+                    val next = if (i == 1) GlobalSettings.TUN_ENGINE_SOCKS else GlobalSettings.TUN_ENGINE_NATIVE
+                    if (next != engine) {
+                        GlobalSettings.setTunEngine(context, next)
+                        engine = next
+                        TunVpnService.start(context)
+                    }
+                },
+                modifier = Modifier.fillMaxWidth().settingAnchor(stringResource(R.string.nb_tun_engine_title))
+            )
+        }
         HelpText(
-            if (native) stringResource(R.string.nb_tun_engine_native_desc) + "\n" + stringResource(R.string.nb_tun_help_native)
-            else stringResource(R.string.nb_tun_engine_socks_desc) + "\n" +
-                stringResource(R.string.nb_tun_help, NetAddr.dialable(GlobalSettings.getSocksAddress(context))),
+            when (engine) {
+                GlobalSettings.TUN_ENGINE_SOCKS -> stringResource(R.string.nb_tun_engine_socks_desc) + "\n" +
+                    stringResource(R.string.nb_tun_help, NetAddr.dialable(GlobalSettings.getSocksAddress(context)))
+                GlobalSettings.TUN_ENGINE_ROOT -> stringResource(R.string.nb_tun_help_root)
+                else -> stringResource(R.string.nb_tun_engine_native_desc) + "\n" + stringResource(R.string.nb_tun_help_native)
+            },
             modifier = Modifier.padding(top = 4.dp, bottom = 4.dp)
         )
 
+        if (rootMode) {
+            var keepLan by remember { mutableStateOf(GlobalSettings.isTunRootKeepLan(context)) }
+            SettingsSwitchItem(stringResource(R.string.nb_tun_root_lan_title), stringResource(R.string.nb_tun_root_lan_desc), Icons.Default.Lan, keepLan) {
+                GlobalSettings.setTunRootKeepLan(context, it); keepLan = it
+                TunVpnService.start(context)
+            }
+            var take by remember { mutableStateOf(GlobalSettings.isTunRootTakeDevice(context)) }
+            SettingsSwitchItem(stringResource(R.string.nb_tun_root_take_title), stringResource(R.string.nb_tun_root_take_desc), Icons.Default.PriorityHigh, take) {
+                if (it) askTake = true else {
+                    GlobalSettings.setTunRootTakeDevice(context, false); take = false
+                    TunVpnService.start(context)
+                }
+            }
+            if (askTake) AlertDialog(
+                onDismissRequest = { askTake = false },
+                title = { Text(stringResource(R.string.nb_tun_root_take_confirm_title)) },
+                text = { Text(stringResource(R.string.nb_tun_root_take_confirm_body)) },
+                confirmButton = {
+                    Button(onClick = {
+                        askTake = false
+                        GlobalSettings.setTunRootTakeDevice(context, true); take = true
+                        TunVpnService.start(context)
+                    }) { Text(stringResource(R.string.nb_tun_root_take_confirm)) }
+                },
+                dismissButton = { TextButton(onClick = { askTake = false }) { Text(stringResource(R.string.action_cancel)) } }
+            )
+        }
         var routeAll by remember { mutableStateOf(GlobalSettings.isTunRouteAll(context)) }
         SettingsSwitchItem(stringResource(R.string.nb_tun_route_all_title), stringResource(R.string.nb_tun_route_all_desc), Icons.Default.Route, routeAll) {
             GlobalSettings.setTunRouteAll(context, it); routeAll = it
@@ -192,7 +291,7 @@ fun ColumnScope.TunnelSettings() {
         }
         var address by remember { mutableStateOf(GlobalSettings.getTunAddress(context)) }
         // The native interface takes NetBird's address.
-        if (!native) SettingsEditItem(
+        if (engine == GlobalSettings.TUN_ENGINE_SOCKS) SettingsEditItem(
             stringResource(R.string.nb_tun_address_title), address, Icons.Default.SettingsEthernet,
             placeholder = GlobalSettings.DEFAULT_TUN_ADDRESS, description = stringResource(R.string.nb_tun_address_desc)
         ) { v ->
@@ -212,18 +311,18 @@ fun ColumnScope.TunnelSettings() {
         val busy = remember { TunVpnService.otherVpnActive(context) }
         AlertDialog(
             onDismissRequest = { askSlot = false },
-            title = { Text(stringResource(R.string.nb_tun_warning_title)) },
-            text = { Text(stringResource(if (busy) R.string.nb_tun_warning_body_busy else R.string.nb_tun_warning_body)) },
+            title = { Text(context.getString(R.string.nb_tun_warning_title)) },
+            text = { Text(context.getString(if (busy) R.string.nb_tun_warning_body_busy else R.string.nb_tun_warning_body)) },
             confirmButton = {
                 Button(onClick = {
                     askSlot = false
                     val ask = VpnService.prepare(context)
-                    if (ask == null) enable() else runCatching { consent.launch(ask) }.onFailure {
+                    if (ask == null) enableVpn() else runCatching { consent.launch(ask) }.onFailure {
                         Toast.makeText(context, context.getString(R.string.nb_tun_denied), Toast.LENGTH_SHORT).show()
                     }
-                }) { Text(stringResource(R.string.nb_tun_warning_confirm)) }
+                }) { Text(context.getString(R.string.nb_tun_warning_confirm)) }
             },
-            dismissButton = { TextButton(onClick = { askSlot = false }) { Text(stringResource(R.string.action_cancel)) } }
+            dismissButton = { TextButton(onClick = { askSlot = false }) { Text(context.getString(R.string.action_cancel)) } }
         )
     }
 }

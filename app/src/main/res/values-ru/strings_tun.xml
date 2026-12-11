@@ -27,6 +27,10 @@
     <string name="nb_tun_engine_native_desc">Туннель получает NetBird-адрес этого устройства: приложения ходят к пирам от имени самого телефона, работает ping, а пиры достают приложения на телефоне со своим адресом (KDE Connect, передача файлов). Новые соединения от пиров — только с включённым «Доступом к телефону».</string>
     <string name="nb_tun_engine_socks_desc">Туннель на собственном адресе, всё уходит в SOCKS5-прокси. Пиры достают приложения на телефоне только через «Доступ к телефону», и приложения видят их как 127.0.0.1.</string>
     <string name="nb_tun_help_native">Пакеты приложений к NetBird уходят в mesh как есть, остальное — напрямую из BirdSocks.\n• DNS — один резолвер внутри BirdSocks: сначала имена NetBird, потом вышестоящий DNS или резолверы сети.\n• Частный DNS с именем хоста обходит его: имена NetBird перестают резолвиться.\n• Туннель поднимается, когда NetBird выдал устройству адрес, и падает всякий раз, когда падает демон NetBird.</string>
+    <string name="nb_tun_engine_root">Root</string>
+    <string name="nb_tun_engine_root_desc">С root — настоящий сетевой интерфейс на NetBird-адресе устройства вместо VPN Android: слот VPN остаётся свободным для другого VPN или блокировщика рекламы, а пиры достают приложения на телефоне со своим адресом. Новые соединения от пиров — только с «Доступом к телефону».</string>
+    <string name="nb_tun_help_root">Помощник запускается через su и направляет трафик в интерфейс своими правилами маршрутизации; он убирает их, когда BirdSocks останавливается или падает его демон.\n• DNS: запросы на порт 53 идут в резолвер внутри BirdSocks — сначала имена NetBird. Частный DNS с именем хоста обходит его.\n• Android не знает об этом интерфейсе: нет значка VPN, и другие приложения не видят VPN.</string>
+    <string name="nb_tun_root_denied">Root-доступ не выдан. Magisk спрашивает на экране; в KernelSU или APatch разрешите BirdSocks в списке суперпользователя и снова выберите Root.</string>
     <string name="nb_tun_route_all_title">Весь трафик через туннель</string>
     <string name="nb_tun_route_all_desc">В туннель идёт трафик всех приложений, а не только сети NetBird. Выбранный выходной узел или доменный маршрут включают это сами.</string>
     <string name="nb_tun_ipv6_title">Весь IPv6 через туннель</string>
@@ -51,4 +55,19 @@
     <string name="nb_tun_revoked_text">Слот VPN занял другой VPN. BirdSocks работает дальше как прокси.</string>
     <string name="nb_tun_notif_text">%1$s · VPN</string>
     <string name="nb_tun_tile_active">Активно · VPN</string>
+    <string name="nb_tun_notif_text_root">%1$s · Root</string>
+    <string name="nb_tun_tile_active_root">Активно · Root</string>
+    <string name="nb_tun_root_shared">Устройство держит другой VPN: приложения, которые он пропускает мимо себя, идут через выходной узел и сети NetBird; его приложения остаются в своём туннеле и со своим DNS.</string>
+    <string name="nb_tun_root_yield">Другой VPN забирает все приложения: здесь маршрутизируются только адреса NetBird. Выходной узел, сети и DNS для всего устройства ждут его остановки — или используйте SOCKS5-прокси.</string>
+    <string name="nb_tun_root_override">Работает другой VPN, и его приложения забраны по выбору на этом устройстве.</string>
+    <string name="nb_tun_root_dns_hold">Перенаправление DNS ждёт, пока Android проверит сеть.</string>
+    <string name="nb_tun_root_dns_unhealthy">Резолвер NetBird не отвечает: телефон разрешает имена сам, пока он не вернётся.</string>
+    <string name="nb_tun_root_lan_title">Оставить локальную сеть</string>
+    <string name="nb_tun_root_lan_desc">Сети, в которых находится телефон, остаются локальными, когда туннель берёт весь трафик, даже если их маршрутизирует пир.</string>
+    <string name="nb_tun_root_take_title">Забирать устройство всегда</string>
+    <string name="nb_tun_root_take_desc">Выкл.: рядом с другим VPN BirdSocks маршрутизирует только адреса NetBird и приложения, которые тот VPN пропускает. Вкл.: выходной узел и DNS для всех приложений.</string>
+    <string name="nb_tun_root_take_confirm_title">Забрать все приложения?</string>
+    <string name="nb_tun_root_take_confirm_body">Пока BirdSocks работает, приложения другого VPN теряют его туннель и DNS — их трафик идёт в NetBird. Настройка только этого телефона, в резервные копии не попадает.</string>
+    <string name="nb_tun_root_take_confirm">Забрать</string>
+    <string name="nb_tun_engine_title">Движок</string>
 </resources>
